@@ -1,0 +1,57 @@
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// Collection: waitlist
+// Document ID: email
+// Fields:
+//   - email: string (required) - User email
+//   - createdAt: timestamp (required) - Signup time
+//
+// Collection: stats
+// Document ID: global
+// Fields:
+//   - count: number (required) - Total signups
+//
+// ===============================================================
+
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Helper Functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    // Waitlist Rules
+    match /waitlist/{email} {
+      // Allow checking if an email is already registered
+      allow get: if true;
+      
+      // Anyone can join the waitlist
+      allow create: if isValidEmail(email) && 
+                      request.resource.data.email == email &&
+                      request.resource.data.createdAt is timestamp;
+      
+      // Only admins can list all emails
+      allow list: if false; 
+    }
+
+    // Stats Rules
+    match /stats/global {
+      // Anyone can read the counter
+      allow read: if true;
+      
+      // Update count only if it's an increment of 1
+      allow update: if request.resource.data.count == resource.data.count + 1;
+      
+      // Initial creation
+      allow create: if request.resource.data.count >= 0;
+    }
+  }
+}
